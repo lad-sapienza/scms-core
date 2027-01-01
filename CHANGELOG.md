@@ -4,6 +4,27 @@ All notable changes to `@lad-sapienza/scms-core`. Prereleases were published
 under the `alpha` dist-tag. Versions up to `0.1.0-alpha.5` were not tagged in
 git; their entries are grouped by date.
 
+## 0.3.5 — 2027-01-01
+
+A patch: no change required for sites. To read a non-public Zotero group, set
+`PUBLIC_ZOTERO_API_KEY` in `.env` and in the CI build.
+
+### Added
+- `ZoteroGeoViewer`: new `apiKey` prop (default: `PUBLIC_ZOTERO_API_KEY`) to
+  read non-public group libraries. The key is exposed to visitors: use a
+  read-only key restricted to that group.
+
+### Fixed
+- `ZoteroGeoViewer`: the tag cache is now per group, so two viewers of
+  different libraries no longer share counts.
+- `ZoteroGeoViewer`: the statistics now count items, not tag occurrences
+  ("Total Items" could exceed the size of the library, and "Georeferenced" the
+  total). A few extra API requests are made after the map has loaded.
+- `scms()` integration: `astro dev` no longer fails with
+  `UNLOADABLE_DEPENDENCY` on the MapLibre worker when a map component is
+  imported from the package (the package is excluded from dependency
+  pre-bundling).
+
 ## 0.3.4 — 2026-11-21
 
 A patch: new, opt-in component and export; no change required for any site.

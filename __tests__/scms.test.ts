@@ -37,6 +37,10 @@ describe('scms', () => {
     expect(capturedConfig.vite.optimizeDeps.include).toEqual(
       expect.arrayContaining(['papaparse'])
     );
+    // The dev optimizer cannot load Map.tsx's `?worker&url` import, so this
+    // package must stay out of dependency pre-bundling.
+    expect(capturedConfig.vite.optimizeDeps.exclude).toContain('@lad-sapienza/scms-core');
+
     // maplibre-gl v6 is real ESM (v5 shipped a UMD bundle), so it no longer
     // needs a pre-bundle interop entry — see scms.ts.
     expect(capturedConfig.vite.optimizeDeps.include).not.toContain('maplibre-gl');

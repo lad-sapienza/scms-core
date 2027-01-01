@@ -8,7 +8,7 @@ A React component that connects to a Zotero group library and visualizes items w
 - **Geographical Visualization**: Maps items to coordinates using tag-based georeferencing
 - **Interactive Filtering**: Tag-based search with autocomplete functionality  
 - **Flexible Layouts**: Multiple layout options for different use cases
-- **Real-time Statistics**: Live counts of total, georeferenced, and filtered items
+- **Statistics**: Number of items in the library and of distinct georeferenced items (attachments and notes excluded)
 - **Recent Items Preview**: Quick access to the latest library additions
 
 ## Usage
@@ -63,6 +63,7 @@ export function MyPage() {
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `groupId` | `number` | **required** | Zotero group library ID |
+| `apiKey` | `string` | `PUBLIC_ZOTERO_API_KEY` | API key for non-public libraries (see below) |
 | `layout` | `LayoutType` | `"8x4"` | Display layout configuration |
 | `mapHeight` | `string` | `"600px"` | Height of the map container |
 | `mapCenter` | `string` | `"20.5,40.0,8"` | Map center (lng,lat,zoom) |
@@ -121,7 +122,19 @@ The component matches Zotero items to geographical locations by:
 The component uses the public Zotero API:
 - **Endpoint**: `https://api.zotero.org/groups/{groupId}/items`
 - **Format**: JSON
-- **Authentication**: None required for public groups
+- **Authentication**: None required for public groups; non-public groups need an API key
+
+### Non-public libraries
+
+Set `PUBLIC_ZOTERO_API_KEY` in `.env` (and as a secret in your CI build), or pass the `apiKey` prop.
+
+**The key is not secret.** The viewer queries Zotero from the browser, so any visitor can read the key and use it. Create a dedicated key at <https://www.zotero.org/settings/keys> with:
+
+- no access to your personal library;
+- default group permissions set to *None*;
+- *Read Only* on this group alone.
+
+Anyone holding the key can read everything it grants, including group notes. The "view in library" links still require a Zotero login with membership of the group.
 - **Rate Limits**: Respects Zotero's API limits
 
 ### Error Handling

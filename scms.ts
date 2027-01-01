@@ -83,9 +83,14 @@ function scmsViteConfigIntegration(): AstroIntegration {
               // UMD `dist/maplibre-gl.js`; v6 is real ESM (`dist/maplibre-gl.mjs`,
               // `"exports"` map, no UMD), so Vite handles it with no interop
               // shim and no explicit entry here. Map.tsx's `?worker&url` worker
-              // chunk is a separate, self-contained module and does not go
-              // through this pre-bundle.
+              // chunk is handled by the `exclude` below.
               include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'papaparse'],
+              // This package ships TS/TSX source, and Map.tsx imports the
+              // MapLibre worker with `?worker&url`, which the dev optimizer
+              // cannot load ("UNLOADABLE_DEPENDENCY"). Serve the package
+              // through Vite's normal transform pipeline instead of
+              // pre-bundling it; its dependencies are still pre-bundled.
+              exclude: ['@lad-sapienza/scms-core'],
             },
             ssr: {
               // MapLibre GL JS v6's worker is wired up in Map.tsx via a

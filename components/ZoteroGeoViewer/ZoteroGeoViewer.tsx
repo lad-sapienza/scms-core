@@ -3,9 +3,12 @@ import type { ZoteroGeoViewerProps } from './types';
 import { Map } from '../Map';
 import { ZoteroRecordsPreview } from './ZoteroRecordsPreview';
 import { useTranslation } from '../i18n';
+import { zoteroHeaders } from './zoteroHeaders';
+import { fetchZoteroStats, type ZoteroStats } from './zoteroStats';
 
 // Module-level cache to avoid re-fetching data
-let zoteroCache: Record<string, number> | null = null;
+// Tag counts are cached per group: a page may host viewers of different libraries
+const zoteroCache: Record<number, Record<string, number>> = {};
 let coordinateCache: any[] | null = null;
 
 const COORDINATES_URL = '/data/zoteroTagCoordinates.geojson';
@@ -26,6 +29,7 @@ export function ZoteroGeoViewer(props: ZoteroGeoViewerProps) {
 
   const {
     groupId,
+    apiKey = import.meta.env.PUBLIC_ZOTERO_API_KEY,
     layout = '8x4',
     mapHeight = '600px',
     mapCenter = '20.5,40.0,8',
@@ -46,6 +50,8 @@ export function ZoteroGeoViewer(props: ZoteroGeoViewerProps) {
   const [data, setData] = useState<Record<string, number> | null>(null);
   const [mapped, setMapped] = useState<any[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [stats, setStats] = useState<ZoteroStats | null>(null);
+  const [geoTags, setGeoTags] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [tags, setTags] = useState<Array<{label: string; alts: string[]}>>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -63,7 +69,7 @@ export function ZoteroGeoViewer(props: ZoteroGeoViewerProps) {
     let start = 0;
     let total = Infinity;
     const result: Record<string, number> = {};
-    const headers = { Accept: 'application/json' };
+    const headers = zoteroHeaders(apiKey);
     
     while (start < total) {
       const url = `${baseUrl}?start=${start}&limit=${limit}`;
@@ -111,10 +117,10 @@ export function ZoteroGeoViewer(props: ZoteroGeoViewerProps) {
         console.log('Loading Zotero data for group:', groupId);
 
         // Get Zotero data (use cache if available)
-        let zotData = zoteroCache;
+        let zotData = zoteroCache[groupId];
         if (!zotData) {
           zotData = await fetchZoteroTagsFlattened();
-          zoteroCache = zotData;
+          zoteroCache[groupId] = zotData;
         }
         if (cancelled) return;
         setData(zotData);
@@ -169,6 +175,15 @@ export function ZoteroGeoViewer(props: ZoteroGeoViewerProps) {
 
         if (cancelled) return;
         setMapped(mappedFeatures);
+        setGeoTags(
+          [...new Set<string>(
+            mappedFeatures
+              .filter((f: any) => f.geometry)
+              .flatMap((f: any) => [f.properties.name, ...(f.properties.altLabel?.split(',') ?? [])])
+              .map((term: string) => '@' + term.trim())
+              .filter((tag: string) => zotData[tag])
+          )].sort()
+        );
 
         console.log('Mapped', mappedFeatures.length, 'features with coordinates');
 
@@ -220,7 +235,20 @@ export function ZoteroGeoViewer(props: ZoteroGeoViewerProps) {
     return () => {
       cancelled = true;
     };
-  }, [groupId]);
+  }, [groupId, apiKey]);
+
+  // Statistics are loaded after the map, which does not depend on them
+  useEffect(() => {
+    if (!geoTags) return;
+    let cancelled = false;
+    setStats(null);
+    fetchZoteroStats(groupId, geoTags, apiKey)
+      .then((result) => { if (!cancelled) setStats(result); })
+      .catch((err) => console.error('ZoteroGeoViewer statistics error:', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [groupId, apiKey, geoTags]);
 
   // Expose a per-instance global handler for popup buttons to select a tag
   useEffect(() => {
@@ -333,8 +361,6 @@ export function ZoteroGeoViewer(props: ZoteroGeoViewerProps) {
     features: featuresWithGeometry,
   };
 
-  const totalItems = Object.values(data).reduce((sum, count) => sum + count, 0);
-  const geoItems = featuresWithGeometry.reduce((sum, f) => sum + (f.properties.zoteroCount || 0), 0);
 
   // The popup below is built as an HTML string for MapLibre's own template
   // substitution (its "${propertyName}" syntax, resolved per-feature when a
@@ -405,11 +431,11 @@ export function ZoteroGeoViewer(props: ZoteroGeoViewerProps) {
               <h3 className="fw-semibold mb-3">{t('zoteroGeoViewer.stats.title')}</h3>
               <div className="row g-3 small">
                 <div className="col-6 text-center">
-                  <div className="h4 fw-bold text-primary">{totalItems}</div>
+                  <div className="h4 fw-bold text-primary">{stats?.total ?? '…'}</div>
                   <div className="text-secondary">{t('zoteroGeoViewer.stats.totalItems')}</div>
                 </div>
                 <div className="col-6 text-center">
-                  <div className="h4 fw-bold text-success">{geoItems}</div>
+                  <div className="h4 fw-bold text-success">{stats?.georeferenced ?? '…'}</div>
                   <div className="text-secondary">{t('zoteroGeoViewer.stats.georeferenced')}</div>
                 </div>
               </div>
@@ -492,7 +518,7 @@ export function ZoteroGeoViewer(props: ZoteroGeoViewerProps) {
 
             {/* Zotero Records Preview */}
             {selectedTag && (
-              <ZoteroRecordsPreview groupId={groupId} tag={selectedTag} maxItems={maxItems} />
+              <ZoteroRecordsPreview groupId={groupId} apiKey={apiKey} tag={selectedTag} maxItems={maxItems} />
             )}
           </div>
         </div>

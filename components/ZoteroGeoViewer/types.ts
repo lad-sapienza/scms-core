@@ -100,6 +100,13 @@ export type LayoutType =
 export interface ZoteroGeoViewerProps {
   /** Zotero group ID (required) */
   groupId: number;
+
+  /**
+   * Zotero API key, needed to read non-public group libraries.
+   * Defaults to the `PUBLIC_ZOTERO_API_KEY` env variable.
+   * The key ends up in the client bundle: use a read-only key restricted to this group.
+   */
+  apiKey?: string;
   
   /** Layout configuration for the display */
   layout?: LayoutType;

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../i18n';
+import { zoteroHeaders } from './zoteroHeaders';
 
 // Helper to strip two outermost divs from a HTML string
 function stripWrappingDivs(html: string): string {
@@ -27,12 +28,14 @@ interface ZoteroTag {
 
 interface ZoteroRecordsPreviewProps {
   groupId: number;
+  /** Zotero API key, for non-public libraries */
+  apiKey?: string;
   tag: ZoteroTag | null;
   /** Maximum number of records to fetch/display (default: 1000) */
   maxItems?: number;
 }
 
-export function ZoteroRecordsPreview({ groupId, tag, maxItems = 1000 }: ZoteroRecordsPreviewProps) {
+export function ZoteroRecordsPreview({ groupId, apiKey, tag, maxItems = 1000 }: ZoteroRecordsPreviewProps) {
   const t = useTranslation();
   const [records, setRecords] = useState<ZoteroItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -74,7 +77,7 @@ export function ZoteroRecordsPreview({ groupId, tag, maxItems = 1000 }: ZoteroRe
 
         while (hasNext && all.length < maxItems) {
           const resp = await fetch(buildUrl(start), {
-            headers: { Accept: "application/json" },
+            headers: zoteroHeaders(apiKey),
           });
           if (!resp.ok)
             throw new Error(`Zotero API error: ${resp.status} ${resp.statusText}`);
@@ -120,7 +123,7 @@ export function ZoteroRecordsPreview({ groupId, tag, maxItems = 1000 }: ZoteroRe
     return () => {
       cancelled = true;
     };
-  }, [groupId, tag, maxItems]);
+  }, [groupId, apiKey, tag, maxItems]);
 
   if (!tag || !tag.main) return null;
 
